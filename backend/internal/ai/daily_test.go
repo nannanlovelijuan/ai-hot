@@ -88,7 +88,7 @@ func TestGenerateDaily_FiveCategories(t *testing.T) {
 		}
 	}
 
-	daily, err := ai.GenerateDaily(ctx, db, noopProvider(), date)
+	daily, err := ai.GenerateDaily(ctx, db, noopProvider(), nil, date)
 	require.NoError(t, err)
 	require.NotNil(t, daily)
 	require.Equal(t, date, daily.Date)
@@ -108,7 +108,7 @@ func TestGenerateDaily_TwoCategories(t *testing.T) {
 	insertDoneItem(t, db, "ai-models", yesterday)
 	insertDoneItem(t, db, "paper", yesterday)
 
-	daily, err := ai.GenerateDaily(ctx, db, noopProvider(), date)
+	daily, err := ai.GenerateDaily(ctx, db, noopProvider(), nil, date)
 	require.NoError(t, err)
 	require.NotNil(t, daily)
 	require.Equal(t, date, daily.Date)
@@ -120,7 +120,7 @@ func TestGenerateDaily_NoItems_ReturnsNil(t *testing.T) {
 
 	date := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
 
-	daily, err := ai.GenerateDaily(ctx, db, noopProvider(), date)
+	daily, err := ai.GenerateDaily(ctx, db, noopProvider(), nil, date)
 	require.NoError(t, err)
 	require.Nil(t, daily)
 
@@ -138,12 +138,12 @@ func TestGenerateDaily_DuplicateDate_InsertIgnore(t *testing.T) {
 	insertDoneItem(t, db, "ai-models", yesterday)
 
 	// 第一次生成
-	daily1, err := ai.GenerateDaily(ctx, db, noopProvider(), date)
+	daily1, err := ai.GenerateDaily(ctx, db, noopProvider(), nil, date)
 	require.NoError(t, err)
 	require.NotNil(t, daily1)
 
 	// 第二次生成，INSERT IGNORE，不报错，表中仍只有 1 条
-	_, err = ai.GenerateDaily(ctx, db, noopProvider(), date)
+	_, err = ai.GenerateDaily(ctx, db, noopProvider(), nil, date)
 	require.NoError(t, err)
 
 	var count int64

@@ -9,6 +9,7 @@ import (
 
 	"github.com/hibiken/asynq"
 	pkgai "github.com/yourusername/ai-hot/backend/packages/ai"
+	"github.com/yourusername/ai-hot/backend/internal/notifier"
 	"github.com/yourusername/ai-hot/backend/internal/scheduler"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -58,7 +59,13 @@ func main() {
 	mux.HandleFunc(scheduler.TaskFetchWeb, scheduler.HandleFetchWeb(db, store))
 	mux.HandleFunc(scheduler.TaskFetchCompensate, scheduler.HandleCompensate(db, store))
 	mux.HandleFunc(scheduler.TaskAIProcess, scheduler.HandleAIProcess(db, summaryProvider, scoringProvider, reasonProvider))
-	mux.HandleFunc(scheduler.TaskDailyGenerate, scheduler.HandleDailyGenerate(db, dailyProvider))
+	// FEISHU_WEBHOOK_URL 可选；未配置时日报生成成功后不推送飞书。
+	var feishuNotifier *notifier.FeishuNotifier
+	if webhookURL := os.Getenv("FEISHU_WEBHOOK_URL"); webhookURL != "" {
+		siteURL := envOr("SITE_URL", "http://localhost")
+		feishuNotifier = notifier.NewFeishuNotifier(webhookURL, siteURL)
+	}
+	mux.HandleFunc(scheduler.TaskDailyGenerate, scheduler.HandleDailyGenerate(db, dailyProvider, feishuNotifier))
 
 	// 启动周期调度器，在独立 goroutine 中运行；调度器退出视为不可恢复错误。
 	sched, err := scheduler.NewScheduler(opt)
