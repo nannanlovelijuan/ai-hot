@@ -1,0 +1,97 @@
+{
+  "latest": {
+    "id": "daily-001",
+    "date": "2026-05-09",
+    "generated_at": "2026-05-09T02:00:00Z",
+    "window_start": "2026-05-09T00:00:00+08:00",
+    "window_end": "2026-05-09T23:59:59+08:00",
+    "content": {
+      "sections": [
+        {
+          "category": "ai-models",
+          "title": "AI 模型",
+          "items": [
+            {
+              "item_id": "fixture-001",
+              "title": "GPT-5 正式发布，多模态能力大幅提升",
+              "source": "OpenAI Blog",
+              "summary": "OpenAI 正式发布 GPT-5，在推理、代码和多模态任务上相比 GPT-4o 有显著提升，支持长达 1M token 的上下文窗口。",
+              "url": "https://openai.com/blog/gpt-5",
+              "score": 95
+            },
+            {
+              "item_id": "fixture-002",
+              "title": "Anthropic 发布 Claude 4 Opus，超越人类专家水平",
+              "source": "Anthropic",
+              "summary": "Claude 4 Opus 在多项基准测试中超越人类专家水平，在复杂推理、数学证明和代码生成方面表现突出。",
+              "url": "https://anthropic.com/news/claude-4",
+              "score": 92
+            }
+          ]
+        },
+        {
+          "category": "ai-products",
+          "title": "AI 产品",
+          "items": [
+            {
+              "item_id": "fixture-003",
+              "title": "Cursor 推出 AI 原生 IDE 2.0，实时代码协作",
+              "source": "Cursor Blog",
+              "summary": "Cursor 2.0 引入多 Agent 协作模式，支持多个 AI 同时处理同一代码库的不同部分，大幅提升大型项目开发效率。",
+              "url": "https://cursor.sh/blog/v2",
+              "score": 88
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "daily-001",
+      "date": "2026-05-09",
+      "generated_at": "2026-05-09T02:00:00Z",
+      "content": {
+        "sections": [
+          {
+            "category": "ai-models",
+            "title": "AI 模型",
+            "items": [
+              {
+                "item_id": "fixture-001",
+                "title": "GPT-5 正式发布，多模态能力大幅提升",
+                "source": "OpenAI Blog",
+                "summary": "摘要内容",
+                "url": "https://openai.com/blog/gpt-5",
+                "score": 95
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "daily-002",
+      "date": "2026-05-08",
+      "generated_at": "2026-05-08T02:00:00Z",
+      "content": {
+        "sections": [
+          {
+            "category": "paper",
+            "title": "学术论文",
+            "items": [
+              {
+                "item_id": "fixture-004",
+                "title": "Nature 发表 AI 蛋白质折叠新突破，准确率提升至 99%",
+                "source": "Nature",
+                "summary": "DeepMind 研究团队在 Nature 发表论文，新一代蛋白质结构预测模型准确率达到 99%。",
+                "url": "https://nature.com/articles/protein-folding-ai",
+                "score": 90
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

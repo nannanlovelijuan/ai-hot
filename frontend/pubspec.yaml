@@ -66,6 +66,7 @@ flutter:
 
   assets:
     - assets/fixtures/items.json
+    - assets/fixtures/daily.json
   # To add other assets:
 
   # An image asset can refer to one or more resolution-specific "variants", see
