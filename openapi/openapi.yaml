@@ -1,0 +1,683 @@
+openapi: "3.1.0"
+
+info:
+  title: AI Hot API
+  version: "1.0.0"
+  description: AI Hot — 聚合 AI 资讯的公开 API 与 Feed 服务
+  license:
+    name: MIT
+
+servers:
+  - url: https://api.example.com
+    description: 生产服务器
+  - url: http://localhost:8080
+    description: 本地开发服务器
+
+# 所有端点均为公开访问，无需认证
+security: []
+
+paths:
+  /api/public/items:
+    get:
+      operationId: listItems
+      summary: 获取资讯列表
+      description: 支持按模式、分类、时间、关键词过滤，游标分页
+      tags:
+        - items
+      parameters:
+        - name: mode
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [latest, selected]
+          description: 展示模式，latest 为最新，selected 为精选
+        - name: category
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ai-models, ai-products, industry, paper, tip]
+          description: 资讯分类筛选
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: 只返回此时间戳之后发布的资讯（ISO 8601）
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 全文搜索关键词
+        - name: take
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: 每页条数，最大 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+          description: 游标分页令牌，来自上一次响应的 next_cursor
+      responses:
+        "200":
+          description: 资讯列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemsResponse"
+        "400":
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 访问被拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/public/daily:
+    get:
+      operationId: getLatestDaily
+      summary: 获取最新日报
+      description: 返回最近一期已生成的 AI 日报
+      tags:
+        - daily
+      responses:
+        "200":
+          description: 最新日报
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyReport"
+        "400":
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 访问被拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/public/daily/{date}:
+    get:
+      operationId: getDailyByDate
+      summary: 获取指定日期日报
+      description: 按日期（YYYY-MM-DD）获取对应日报
+      tags:
+        - daily
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            type: string
+            format: date
+            example: "2025-05-09"
+          description: 日报日期，格式 YYYY-MM-DD
+      responses:
+        "200":
+          description: 指定日期日报
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyReport"
+        "400":
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 访问被拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 日报不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/public/dailies:
+    get:
+      operationId: listDailies
+      summary: 获取日报列表
+      description: 返回所有已生成日报的列表（按日期降序）
+      tags:
+        - daily
+      responses:
+        "200":
+          description: 日报列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DailyReport"
+        "400":
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 访问被拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/img-proxy:
+    get:
+      operationId: imgProxy
+      summary: 图片代理
+      description: 代理外部图片并转换为 WebP 格式，防盗链白名单控制来源
+      tags:
+        - utility
+      parameters:
+        - name: url
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uri
+          description: 需要代理的外部图片 URL（必须在白名单域名内）
+      responses:
+        "200":
+          description: 图片内容（WebP 格式）
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: 请求参数错误或 URL 不合法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 域名不在白名单中
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/feedback:
+    post:
+      operationId: submitFeedback
+      summary: 提交用户反馈
+      description: 用户提交文字反馈和联系方式
+      tags:
+        - feedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - content
+              properties:
+                content:
+                  type: string
+                  description: 反馈正文
+                  minLength: 1
+                  maxLength: 2000
+                contact:
+                  type: string
+                  description: 联系方式（可选，如 Email 或 Twitter handle）
+                  maxLength: 200
+      responses:
+        "200":
+          description: 反馈提交成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    type: string
+                    example: "反馈已收到，感谢您的反馈！"
+        "400":
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 访问被拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /feed:
+    get:
+      operationId: feedDefault
+      summary: RSS Feed（精选资讯）
+      description: 返回精选资讯的 RSS 2.0 Feed
+      tags:
+        - feed
+      responses:
+        "200":
+          description: RSS XML
+          content:
+            text/xml:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 访问被拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /feed/all:
+    get:
+      operationId: feedAll
+      summary: RSS Feed（全量资讯）
+      description: 返回全量资讯的 RSS 2.0 Feed
+      tags:
+        - feed
+      responses:
+        "200":
+          description: RSS XML
+          content:
+            text/xml:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 访问被拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /feed/daily:
+    get:
+      operationId: feedDaily
+      summary: RSS Feed（日报）
+      description: 返回 AI 日报的 RSS 2.0 Feed
+      tags:
+        - feed
+      responses:
+        "200":
+          description: RSS XML
+          content:
+            text/xml:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 访问被拒绝
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: 请求频率超限
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    Item:
+      type: object
+      required:
+        - id
+        - title
+        - url
+        - source_id
+        - source_name
+        - published_at
+        - summary
+        - category
+        - score
+        - is_selected
+        - tags
+        - media_urls
+        - status
+      properties:
+        id:
+          type: string
+          description: 资讯唯一标识
+        title:
+          type: string
+          description: 资讯标题（中文）
+        title_en:
+          type:
+            - string
+            - "null"
+          description: 资讯标题（英文，可为空）
+        url:
+          type: string
+          format: uri
+          description: 资讯原文链接
+        source_id:
+          type: string
+          description: 来源渠道 ID
+        source_name:
+          type: string
+          description: 来源渠道名称
+        source_handle:
+          type:
+            - string
+            - "null"
+          description: 来源渠道 handle（如 Twitter 用户名，可为空）
+        source_avatar:
+          type:
+            - string
+            - "null"
+          description: 来源渠道头像 URL（可为空）
+        published_at:
+          type: string
+          format: date-time
+          description: 资讯发布时间（ISO 8601）
+        summary:
+          type: string
+          description: AI 生成摘要
+        category:
+          type: string
+          enum:
+            - ai-models
+            - ai-products
+            - industry
+            - paper
+            - tip
+          description: 资讯分类
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: AI 评分（0-100）
+        is_selected:
+          type: boolean
+          description: 是否被精选
+        tags:
+          type: array
+          items:
+            type: string
+          description: 标签列表
+        media_urls:
+          type: array
+          items:
+            type: string
+          description: 媒体资源 URL 列表（图片、视频等）
+        status:
+          type: string
+          enum:
+            - PENDING
+            - PROCESSING
+            - DONE
+            - FAILED
+          description: 处理状态
+        discovered_at:
+          type: string
+          format: date-time
+          description: 系统发现该资讯的时间
+        raw_content:
+          type:
+            - string
+            - "null"
+          description: 原始内容（可为空）
+        reason:
+          type:
+            - string
+            - "null"
+          description: AI 精选理由（可为空）
+        processed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: AI 处理完成时间（可为空）
+        error_msg:
+          type:
+            - string
+            - "null"
+          description: 处理失败的错误信息（可为空）
+
+    DailyReport:
+      type: object
+      properties:
+        id:
+          type: string
+          description: 日报唯一标识
+        date:
+          type: string
+          format: date
+          description: 日报日期（YYYY-MM-DD）
+        generated_at:
+          type: string
+          format: date-time
+          description: 日报生成时间
+        content:
+          type: object
+          description: 日报正文内容（自由结构 JSON）
+          additionalProperties: true
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailySection"
+          description: 日报各分类板块
+
+    DailySection:
+      type: object
+      required:
+        - category
+        - title
+        - items
+      properties:
+        category:
+          type: string
+          description: 板块对应的资讯分类
+        title:
+          type: string
+          description: 板块标题
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailySectionItem"
+          description: 板块内资讯条目
+
+    DailySectionItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: 资讯 ID
+        title:
+          type: string
+          description: 资讯标题
+        url:
+          type: string
+          format: uri
+          description: 资讯原文链接
+        summary:
+          type:
+            - string
+            - "null"
+          description: 摘要（可为空）
+        reason:
+          type:
+            - string
+            - "null"
+          description: 精选理由（可为空）
+
+    ItemsResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+          description: 资讯列表
+        next_cursor:
+          type:
+            - string
+            - "null"
+          description: 下一页游标，为 null 表示已到末页
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: 错误信息描述
+        code:
+          type: string
+          description: 机器可读的错误代码（如 INVALID_PARAM、RATE_LIMIT_EXCEEDED）
