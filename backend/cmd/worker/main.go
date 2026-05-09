@@ -1,25 +1,22 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/hibiken/asynq"
+	pkgai "github.com/yourusername/ai-hot/backend/packages/ai"
 	"github.com/yourusername/ai-hot/backend/internal/scheduler"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
 
 func main() {
-	dsn := os.Getenv("DB_DSN")
-	if dsn == "" {
-		dsn = "root:password@tcp(localhost:3306)/aihot?charset=utf8mb4&parseTime=True&loc=Local"
-	}
-	redisURL := os.Getenv("REDIS_URL")
-	if redisURL == "" {
-		redisURL = "redis://localhost:6379"
-	}
+	dsn := requireEnv("DB_DSN")
+	redisURL := requireEnv("REDIS_URL")
 
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
@@ -30,6 +27,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("parse redis: %v", err)
 	}
+
+	// 各 Provider 默认使用 DeepSeek，可通过环境变量独立覆盖 provider 名称和 model。
+	// API Key 按 provider 名称自动读取：deepseek → DEEPSEEK_API_KEY，openai → OPENAI_API_KEY，claude → CLAUDE_API_KEY。
+	summaryProvider := mustProvider("SUMMARY_PROVIDER", "deepseek", "SUMMARY_MODEL", "deepseek-chat")
+	scoringProvider := mustProvider("SCORING_PROVIDER", "deepseek", "SCORING_MODEL", "deepseek-chat")
+	reasonProvider := mustProvider("REASON_PROVIDER", "deepseek", "REASON_MODEL", "deepseek-chat")
+	dailyProvider := mustProvider("DAILY_PROVIDER", "deepseek", "DAILY_MODEL", "deepseek-chat")
 
 	store := scheduler.NewDedupeStore(db, opt)
 
@@ -53,8 +57,8 @@ func main() {
 	mux.HandleFunc(scheduler.TaskFetchRSS, scheduler.HandleFetchRSS(db, store))
 	mux.HandleFunc(scheduler.TaskFetchWeb, scheduler.HandleFetchWeb(db, store))
 	mux.HandleFunc(scheduler.TaskFetchCompensate, scheduler.HandleCompensate(db, store))
-	// daily:generate handler 由 add-ai-pipeline（Wave 2）实现；此处注册 stub 避免 Asynq 将任务标记为 unrecognized 后进入重试/死信队列。
-	mux.HandleFunc(scheduler.TaskDailyGenerate, scheduler.HandleDailyGenerateStub())
+	mux.HandleFunc(scheduler.TaskAIProcess, scheduler.HandleAIProcess(db, summaryProvider, scoringProvider, reasonProvider))
+	mux.HandleFunc(scheduler.TaskDailyGenerate, scheduler.HandleDailyGenerate(db, dailyProvider))
 
 	// 启动周期调度器，在独立 goroutine 中运行；调度器退出视为不可恢复错误。
 	sched, err := scheduler.NewScheduler(opt)
@@ -70,4 +74,39 @@ func main() {
 	if err := srv.Run(mux); err != nil {
 		log.Fatalf("worker: %v", err)
 	}
+}
+
+// requireEnv 读取必要环境变量，缺失时立即退出。
+func requireEnv(name string) string {
+	v := os.Getenv(name)
+	if v == "" {
+		fmt.Fprintf(os.Stderr, "缺少必要环境变量: %s\n", name)
+		os.Exit(1)
+	}
+	return v
+}
+
+// envOr 读取环境变量，缺失时返回默认值。
+func envOr(name, defaultVal string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return defaultVal
+}
+
+// mustProvider 从环境变量创建 AI Provider，失败时退出进程。
+// API Key 按 provider 名称从 <PROVIDER>_API_KEY 环境变量读取。
+func mustProvider(providerEnv, defaultProvider, modelEnv, defaultModel string) pkgai.Provider {
+	providerName := envOr(providerEnv, defaultProvider)
+	model := envOr(modelEnv, defaultModel)
+	apiKey := os.Getenv(strings.ToUpper(providerName) + "_API_KEY")
+	if apiKey == "" {
+		fmt.Fprintf(os.Stderr, "缺少 %s 所需的 API Key 环境变量: %s_API_KEY\n", providerName, strings.ToUpper(providerName))
+		os.Exit(1)
+	}
+	p, err := pkgai.New(providerName, apiKey, model)
+	if err != nil {
+		log.Fatalf("create provider %s: %v", providerName, err)
+	}
+	return p
 }
