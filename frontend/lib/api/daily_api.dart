@@ -44,7 +44,7 @@ class RealDailyApi implements DailyApi {
       '/api/public/dailies',
       queryParameters: {'take': take},
     );
-    return (resp.data!['dailies'] as List<dynamic>)
+    return (resp.data!['items'] as List<dynamic>)
         .map((e) => DailySummary.fromJson(e as Map<String, dynamic>))
         .toList();
   }
