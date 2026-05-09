@@ -61,6 +61,13 @@ paths:
             maximum: 100
             default: 20
           description: 每页条数，最大 100
+        - name: source_type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [RSS, WEB, X_ACCOUNT]
+          description: 按信源类型筛选
         - name: cursor
           in: query
           required: false
