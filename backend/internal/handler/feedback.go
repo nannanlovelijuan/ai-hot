@@ -42,7 +42,7 @@ func (h *Handler) CreateFeedback(c *gin.Context) {
 		IP:        &ip,
 	}
 
-	if err := h.db.WithContext(c.Request.Context()).Create(&fb).Error; err != nil {
+	if err := h.feedback.Save(c.Request.Context(), &fb); err != nil {
 		h.logger.Error("CreateFeedback 写入失败", errorField(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
 		return

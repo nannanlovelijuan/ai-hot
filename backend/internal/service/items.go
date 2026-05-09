@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -127,7 +128,7 @@ func (s *ItemsService) ListItems(ctx context.Context, p ListItemsParams) (*Items
 
 	// 可选过滤条件
 	if p.Category != "" {
-		query = query.Where("category = ?", p.Category)
+		query = query.Where("LOWER(category) = ?", strings.ToLower(p.Category))
 	}
 	if p.SourceType != "" {
 		// source_type 存储在 sources 表，items 通过 source_id 关联；

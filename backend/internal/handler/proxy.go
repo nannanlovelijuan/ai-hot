@@ -26,11 +26,11 @@ const (
 )
 
 // defaultWhitelist 是默认允许代理的域名列表。
-var defaultWhitelist = []string{"pbs.twimg.com", "abs.twimg.com"}
+var defaultWhitelist = []string{"pbs.twimg.com", "abs.twimg.com", "huggingface.co", "blogger.googleusercontent.com"}
 
 // ImageProxy 代理并缓存白名单域名的图片，转换为 WebP 格式返回。
 func (h *Handler) ImageProxy(c *gin.Context) {
-	rawURL := c.Query("u")
+	rawURL := c.Query("url")
 	if rawURL == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "missing url parameter"})
 		return

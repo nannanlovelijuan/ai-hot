@@ -25,8 +25,8 @@ func TestImageProxy_DomainNotAllowed(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	req := httptest.NewRequest(http.MethodGet, "/api/img-proxy?u=https://evil.example.com/img.jpg", nil)
-	req.URL.RawQuery = "u=https://evil.example.com/img.jpg"
+	req := httptest.NewRequest(http.MethodGet, "/api/img-proxy?url=https://evil.example.com/img.jpg", nil)
+	req.URL.RawQuery = "url=https://evil.example.com/img.jpg"
 	c.Request = req
 
 	h.ImageProxy(c)
@@ -73,8 +73,8 @@ func TestImageProxy_CacheControl_Header(t *testing.T) {
 	testURL := "http://" + upstreamHost + "/test.png"
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
-	req := httptest.NewRequest(http.MethodGet, "/api/img-proxy?u="+testURL, nil)
-	req.URL.RawQuery = "u=" + testURL
+	req := httptest.NewRequest(http.MethodGet, "/api/img-proxy?url="+testURL, nil)
+	req.URL.RawQuery = "url=" + testURL
 	c.Request = req
 
 	h.ImageProxy(c)

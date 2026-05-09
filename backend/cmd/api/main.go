@@ -50,9 +50,11 @@ func main() {
 	// 构造 service 层
 	itemsSvc := service.NewItemsService(db, rdb)
 	dailySvc := service.NewDailyService(db, rdb)
+	feedSvc := service.NewFeedService(db)
+	feedbackSvc := service.NewFeedbackService(db)
 
 	// 构造 handler
-	h := handler.NewHandler(db, rdb, logger, itemsSvc, dailySvc)
+	h := handler.NewHandler(logger, itemsSvc, dailySvc, feedSvc, feedbackSvc)
 
 	r := gin.New()
 	r.Use(middleware.CORS())

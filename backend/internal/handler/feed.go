@@ -1,22 +1,19 @@
 package handler
 
 import (
-	"context"
-	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/feeds"
 	"github.com/yourusername/ai-hot/backend/internal/model"
-	"gorm.io/gorm"
 )
 
 const feedContentType = "application/rss+xml; charset=utf-8"
 
 // FeedSelected 输出精选 items 最新 50 条的 RSS 2.0 Feed。
 func (h *Handler) FeedSelected(c *gin.Context) {
-	items, err := fetchFeedItems(c.Request.Context(), h.db, true, 50) //nolint:contextcheck
+	items, err := h.feed.ListFeedItems(c.Request.Context(), true, 50)
 	if err != nil {
 		h.logger.Error("FeedSelected 查询失败", errorField(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
@@ -27,7 +24,7 @@ func (h *Handler) FeedSelected(c *gin.Context) {
 
 // FeedAll 输出全部 items 最新 50 条的 RSS 2.0 Feed。
 func (h *Handler) FeedAll(c *gin.Context) {
-	items, err := fetchFeedItems(c.Request.Context(), h.db, false, 50)
+	items, err := h.feed.ListFeedItems(c.Request.Context(), false, 50)
 	if err != nil {
 		h.logger.Error("FeedAll 查询失败", errorField(err))
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
@@ -45,19 +42,6 @@ func (h *Handler) FeedDaily(c *gin.Context) {
 		return
 	}
 	renderDailyRSS(c, ds)
-}
-
-// fetchFeedItems 从 DB 查询 items，selected=true 时只返回精选。
-func fetchFeedItems(ctx context.Context, db *gorm.DB, selectedOnly bool, limit int) ([]model.Item, error) {
-	query := db.WithContext(ctx).Model(&model.Item{})
-	if selectedOnly {
-		query = query.Where("is_selected = ?", true)
-	}
-	var items []model.Item
-	if err := query.Order("published_at DESC").Limit(limit).Find(&items).Error; err != nil {
-		return nil, fmt.Errorf("查询 feed items: %w", err)
-	}
-	return items, nil
 }
 
 // renderRSS 将 items 列表渲染为 RSS 2.0 并写入响应。
