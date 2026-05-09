@@ -145,7 +145,7 @@ CREATE TABLE sources (
   name            VARCHAR(255) NOT NULL,
   config          JSON         NOT NULL,        -- url / selector / handle 等
   enabled         BOOLEAN      NOT NULL DEFAULT TRUE,
-  fetch_interval  INT          NOT NULL DEFAULT 15,  -- 分钟
+  fetch_interval  INT          NOT NULL DEFAULT 15,  -- 分钟；当前阶段由全局 Cron 固定间隔，此字段保留供后续按源动态调度
   last_fetched_at DATETIME,
   last_error      TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -157,12 +157,13 @@ CREATE TABLE sources (
 
 ```
 GET /api/public/items
-    ?mode=selected|all       默认 selected
-    ?category=ai-models|ai-products|industry|paper|tip
-    ?since=<ISO-8601>        时间窗口起点
-    ?q=<keyword>             全文搜索（MySQL FULLTEXT）
-    ?take=40                 每页数量，最大 100
-    ?cursor=<base64>         游标分页
+    ?mode=selected|all               默认 selected
+    ?category=ai-models|...|tip      分类筛选
+    ?source_type=RSS|WEB|X_ACCOUNT   信源类型筛选（/all 页双层筛选所需）
+    ?since=<ISO-8601>                时间窗口起点
+    ?q=<keyword>                     全文搜索（MySQL FULLTEXT）
+    ?take=40                         每页数量，最大 100
+    ?cursor=<base64>                 游标分页
 
 GET /api/public/daily                 最新日报
 GET /api/public/daily/:date           指定日期日报
@@ -180,11 +181,18 @@ GET /rss  /feed.xml  /rss.xml         → 重定向到 /feed
 
 ## AI 模型抽象层
 
-所有 AI 操作通过统一接口，切换厂商只改环境变量：
+所有 AI 操作通过统一接口，切换厂商只改环境变量。API Key 按约定解析：`<UPPER(PROVIDER)>_API_KEY`（如 `AI_SUMMARY_PROVIDER=openai` → 读取 `OPENAI_API_KEY`）：
 
 ```
 AI_SUMMARY_PROVIDER=deepseek
 AI_SUMMARY_MODEL=deepseek-chat
+DEEPSEEK_API_KEY=sk-xxx          # provider=deepseek 时读取
+
+# 切换到 OpenAI：
+# AI_SUMMARY_PROVIDER=openai
+# AI_SUMMARY_MODEL=gpt-4o
+# OPENAI_API_KEY=sk-yyy
+
 AI_SCORING_PROVIDER=deepseek
 AI_SCORING_MODEL=deepseek-chat
 AI_DAILY_PROVIDER=deepseek
@@ -263,13 +271,14 @@ AI_DAILY_MODEL=deepseek-reasoner
 
 **P1-A3｜任务调度系统**
 - Asynq + Redis
-- 队列：`fetch:rss`（15min）/ `fetch:web`（60min）/ `ai:process`（即时）/ `daily:generate`（00:00 Cron）
+- 队列：`fetch:rss`（15min，全局固定，不读 `fetch_interval`）/ `fetch:web`（60min，同上）/ `fetch:compensate`（5min，补偿扫描）/ `ai:process`（即时）/ `daily:generate`（02:00 Cron）
 - 失败重试：3 次，指数退避
 - 监控：Asynq Mon（8081 端口）
 
 **P1-A4｜去重 + 入库**
 - INSERT IGNORE 静默丢弃重复 URL
-- 新条目写入后立即入 ai-queue
+- 新条目写入后立即 enqueue ai:process（fire-and-forget）
+- MySQL 与 Redis 无跨系统事务：`fetch:compensate` 每 5 分钟扫描 `status=PENDING AND discovered_at < NOW()-10min` 的孤立条目并补发 ai:process，兜底入队失败场景
 
 ---
 
@@ -297,9 +306,10 @@ ai-queue 消费
 - 推荐理由：50 字内，面向中文 AI 从业者
 
 **P1-B4｜日报生成器**（deepseek-reasoner）
-- Cron：每天 00:00 CST（16:00 UTC）
-- 窗口：前一天 00:00-23:59 全部 DONE 条目
+- Cron：每天 02:00 CST（18:00 UTC）——延迟 2 小时为异步 AI 处理保留宽限期，避免漏收午夜前发布、凌晨处理完成的条目
+- 窗口：前一天 `published_at` 在 00:00-23:59 CST 之间、`status=DONE` 的全部条目
 - 按 category 分组，5 个 section 并发生成
+- 已存在同日日报时默认跳过（INSERT IGNORE）；支持 `force=true` payload 触发补跑（覆盖重写）
 - 写入 daily 表，触发飞书推送
 
 **错误处理**：Asynq 重试 3 次 → 超限标记 FAILED，不阻塞队列
@@ -320,6 +330,7 @@ ai-queue 消费
 
 **P1-C1｜Items API**
 - 游标分页：keyset pagination（published_at, id）
+- 筛选参数：`mode` / `category` / `source_type`（RSS/WEB/X_ACCOUNT，支持两参数组合）
 - 全文搜索：MATCH(title, summary) AGAINST(? IN BOOLEAN MODE)
 - Redis 缓存：精选首页 5 分钟，带参数 2 分钟，搜索不缓存
 
@@ -499,21 +510,23 @@ TimelinePage
 
 **Docker Compose 服务**
 
-| 服务 | 镜像 | 端口 |
-|---|---|---|
-| mysql | mysql:8.0 | 3306 |
-| redis | redis:7-alpine | 6379 |
-| api | 自建 Go 镜像 | 8080 |
-| worker | 自建 Go 镜像 | 内部 |
-| asynqmon | hibiken/asynqmon | 8081 |
+| 服务 | 镜像 | 端口 | 说明 |
+|---|---|---|---|
+| mysql | mysql:8.0 | 3306 | |
+| redis | redis:7-alpine | 6379 | |
+| api | 自建 Go 镜像 | 8080 | |
+| worker | 自建 Go 镜像 | 内部 | |
+| nginx | 多阶段 Dockerfile（flutter:stable 构建 → nginx:alpine） | 80/443 | 构建步骤内嵌镜像，compose up 即完整部署，无需宿主机预先构建前端 |
+| asynqmon | hibiken/asynqmon | 8081 | |
 
 **关键环境变量**
 ```
-DB_DSN                  MySQL 连接串
-REDIS_URL               Redis 连接串
-DEEPSEEK_API_KEY        DeepSeek API Key
-FEISHU_WEBHOOK_URL      飞书群 Webhook
-API_BASE_URL            Flutter Web 构建时注入
+DB_DSN                      MySQL 连接串
+REDIS_URL                   Redis 连接串
+DEEPSEEK_API_KEY            provider=deepseek 时使用
+OPENAI_API_KEY              provider=openai 时使用
+CLAUDE_API_KEY              provider=claude 时使用
+FEISHU_WEBHOOK_URL          飞书群 Webhook
 ```
 
 **监控指标（每日检查）**
@@ -562,7 +575,7 @@ API 层
 
 推送
   □ 飞书群收到测试日报
-  □ Cron 00:00 任务注册成功
+  □ Cron 02:00 CST 日报任务注册成功
 ```
 
 ---

@@ -19,10 +19,10 @@
 
 ## 2. Items API
 
-- [ ] 2.1 创建 `backend/internal/service/items.go`，实现 `ListItems` 方法：支持 mode（selected/all）、category、since、q（FULLTEXT MATCH）、take（最大 100）、cursor（keyset pagination）参数；cursor 为 base64(JSON{"pa":"...","id":"..."})，非法 cursor 回退第一页；精选首页缓存 5 分钟，带参数缓存 2 分钟，含 `q` 不缓存
+- [ ] 2.1 创建 `backend/internal/service/items.go`，实现 `ListItems` 方法：支持 mode（selected/all）、category、**source_type**（RSS/WEB/X_ACCOUNT）、since、q（FULLTEXT MATCH）、take（最大 100）、cursor（keyset pagination）参数；cursor 为 base64(JSON{"pa":"...","id":"..."})，非法 cursor 回退第一页；精选首页缓存 5 分钟，带参数缓存 2 分钟，含 `q` 不缓存
   - 涉及文件：`backend/internal/service/items.go`（新建）
-  - 覆盖需求：`items-api: 游标分页`、`items-api: 分类筛选`、`items-api: 全文搜索`、`items-api: Redis 缓存`
-  - 验证：集成测试（testcontainers MySQL + Redis）验证：100 条数据取 40 条后 next_cursor 非 null；用 next_cursor 翻页得到 41-80 条；重复 URL `?q=GPT` 返回含 GPT 的条目；相同请求第二次从 Redis 返回
+  - 覆盖需求：`items-api: 游标分页`、`items-api: 分类筛选`、`items-api: 信源类型筛选`、`items-api: 全文搜索`、`items-api: Redis 缓存`
+  - 验证：集成测试（testcontainers MySQL + Redis）验证：100 条数据取 40 条后 next_cursor 非 null；用 next_cursor 翻页得到 41-80 条；`?source_type=X_ACCOUNT` 仅返回 X_ACCOUNT 来源条目；`?source_type=RSS&category=ai-models` 组合筛选正确；`?q=GPT` 返回含 GPT 的条目；相同请求第二次从 Redis 返回
 
 - [ ] 2.2 创建 `backend/internal/handler/items.go`，实现 `GET /api/public/items` Gin handler：解析查询参数、调用 service、返回 `ItemsResponse` JSON（含 items 数组和 next_cursor）
   - 涉及文件：`backend/internal/handler/items.go`（新建）

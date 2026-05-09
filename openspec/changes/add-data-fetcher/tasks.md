@@ -50,15 +50,20 @@
   - 覆盖需求：`task-scheduler: fetch:rss 周期任务`、`task-scheduler: fetch:web 周期任务`
   - 验证：`go build ./internal/scheduler/...` 零错误；handler 函数签名符合 `asynq.HandlerFunc`
 
-- [ ] 5.2 创建 `backend/internal/scheduler/cron.go`，使用 `asynq.Scheduler` 注册：`fetch:rss`（`@every 15m`）、`fetch:web`（`@every 1h`）、`daily:generate`（`0 16 * * *` UTC，即 CST 00:00）
-  - 涉及文件：`backend/internal/scheduler/cron.go`（新建）
-  - 覆盖需求：`task-scheduler: fetch:rss 周期任务`、`task-scheduler: fetch:web 周期任务`、`task-scheduler: daily:generate Cron 任务`
-  - 验证：`go build ./internal/scheduler/...` 零错误；Asynqmon UI 显示三个周期任务已注册
+- [ ] 5.1b 在 `backend/internal/scheduler/handlers.go` 中追加 `fetch:compensate` handler：查询 `status='PENDING' AND discovered_at < NOW() - INTERVAL 10 MINUTE` 的条目，批量 enqueue `ai:process`；每次扫描上限 100 条，避免单次任务过长
+  - 涉及文件：`backend/internal/scheduler/handlers.go`（修改）
+  - 覆盖需求：`task-scheduler: fetch:compensate 补偿扫描任务`
+  - 验证：集成测试：预置一条 discovered_at=15 分钟前、status=PENDING 的条目，执行 handler，确认 ai:process 队列中出现该条目 ID；预置一条 discovered_at=3 分钟前的条目，执行 handler，确认队列中不出现
 
-- [ ] 5.3 修改 `backend/cmd/worker/main.go`，注册 fetch:rss 和 fetch:web 的 handler，配置 Asynq server 的最大并发数（默认 10）和重试次数（3 次），并启动 Scheduler
+- [ ] 5.2 创建 `backend/internal/scheduler/cron.go`，使用 `asynq.Scheduler` 注册以下四个任务：`fetch:rss`（`@every 15m`）、`fetch:web`（`@every 1h`）、`fetch:compensate`（`@every 5m`，补偿扫描孤立 PENDING 条目）、`daily:generate`（`0 18 * * *` UTC，即 CST 02:00）；Scheduler 使用 `Asia/Shanghai` 时区配置
+  - 涉及文件：`backend/internal/scheduler/cron.go`（新建）
+  - 覆盖需求：`task-scheduler: fetch:rss 周期任务`、`task-scheduler: fetch:web 周期任务`、`task-scheduler: fetch:compensate 补偿扫描任务`、`task-scheduler: daily:generate Cron 任务`
+  - 验证：`go build ./internal/scheduler/...` 零错误；Asynqmon UI 显示四个周期任务已注册；daily:generate 下次执行时间为次日 02:00 CST
+
+- [ ] 5.3 修改 `backend/cmd/worker/main.go`，注册 fetch:rss、fetch:web、**fetch:compensate** 三个 handler，配置 Asynq server 的最大并发数（默认 10）和重试次数（3 次），并启动 Scheduler
   - 涉及文件：`backend/cmd/worker/main.go`（修改）
-  - 覆盖需求：`task-scheduler: 失败重试`
-  - 验证：`go build ./cmd/worker/...` 零错误；`go run ./cmd/worker/main.go`（连接 Redis 后）Asynqmon 显示 worker 在线
+  - 覆盖需求：`task-scheduler: fetch:rss 周期任务`、`task-scheduler: fetch:web 周期任务`、`task-scheduler: fetch:compensate 补偿扫描任务`、`task-scheduler: 失败重试`
+  - 验证：`go build ./cmd/worker/...` 零错误；`go run ./cmd/worker/main.go`（连接 Redis 后）Asynqmon 显示 worker 在线，且三个 handler 均已注册（手动 enqueue fetch:compensate 任务可被正常消费，不出现 unrecognized task 错误）
 
 - [ ] 5.4 在 Asynq 任务配置中设置 MaxRetry=3 和指数退避（1s/5s/30s），通过 `asynq.Queue` 选项设置各队列优先级（default 队列用于 ai:process，低优先级队列用于 fetch）
   - 涉及文件：`backend/cmd/worker/main.go`、`backend/internal/scheduler/handlers.go`

@@ -7,7 +7,7 @@
   - 覆盖需求：`timeline-component: TimelineCard 结构`
   - 验证：`flutter analyze` 零错误；单元测试验证 `ItemModel.fromJson(fixture)` 正确解析所有字段
 
-- [ ] 1.2 创建 `frontend/lib/api/items_api.dart`，定义 `ItemsApi` 抽象类和两个实现：`RealItemsApi`（Dio 调用 `/api/public/items`，支持 mode/category/q/cursor/take 参数）和 `FixtureItemsApi`（读取 `assets/fixtures/items.json`，用于开发调试）；根据 `kDebugMode` 在 Provider 中选择
+- [ ] 1.2 创建 `frontend/lib/api/items_api.dart`，定义 `ItemsApi` 抽象类和两个实现：`RealItemsApi`（Dio 调用 `/api/public/items`，支持 mode/category/**source_type**/q/cursor/take 参数）和 `FixtureItemsApi`（读取 `assets/fixtures/items.json`，用于开发调试）；通过 `--dart-define=USE_FIXTURES=true` 显式开关切换，不绑定 `kDebugMode`
   - 涉及文件：`frontend/lib/api/items_api.dart`（新建）、`assets/fixtures/items.json`（新建，含 5 条 mock ItemModel 数据）
   - 覆盖需求：`selected-page: 分类筛选`、`selected-page: 搜索框`
   - 验证：`flutter analyze` 零错误；`FixtureItemsApi` 在 Widget test 中返回正确条目数

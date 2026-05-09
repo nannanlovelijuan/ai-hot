@@ -8,8 +8,8 @@
 
 | 设计点 | 选择 | 理由 |
 |---|---|---|
-| Flutter Web 构建 | 构建产物挂载到 Nginx 容器 | 无需为前端单独维护镜像 |
-| 飞书推送时机 | daily:generate 成功后同步调用 | 简单；失败不影响日报写入（catch 吞掉推送错误） |
+| Flutter Web 构建 | 多阶段 Dockerfile（flutter:stable 构建 → nginx:alpine 服务） | 将构建步骤内嵌到镜像，确保 compose up 真正自洽；无需宿主机预先准备产物 |
+| 飞书推送时机 | daily:generate 成功后同步调用 | 简单；失败仅记录结构化日志，不影响日报写入 |
 | Feedback 存储 | MySQL（新增 feedback 表） | 已有 MySQL，无需额外依赖 |
 | 健康检查 | `/api/health` 端点 + Docker HEALTHCHECK | Compose 依赖顺序基于健康检查，而非 sleep |
 | 监控 | Asynqmon + 手动查 MySQL | 早期规模不需要 Prometheus/Grafana |
@@ -28,6 +28,26 @@ flowchart TD
     Worker --> |日报推送| Feishu[飞书 Webhook]
     Asynqmon[hibiken/asynqmon\n:8081] --> Redis
 ```
+
+## Flutter Web 多阶段构建
+
+```dockerfile
+# frontend/Dockerfile
+FROM ghcr.io/cirruslabs/flutter:stable AS builder
+WORKDIR /app
+COPY pubspec.* ./
+RUN flutter pub get
+COPY . .
+RUN flutter build web --release --dart-define=USE_FIXTURES=false
+
+FROM nginx:alpine
+COPY --from=builder /app/build/web /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+```
+
+Docker Compose 中 `nginx` 服务直接 `build: ./frontend`，无需外部挂载产物目录。`docker compose up -d` 会先构建前端镜像，保证"单一部署单元"语义成立。
+
+> 构建缓存说明：`flutter pub get` 层单独拆出，依赖不变时可命中缓存；CI 中建议用 `--cache-from` 加速。
 
 ## Nginx 配置要点
 
@@ -84,7 +104,7 @@ func (n *FeishuNotifier) SendDailyReport(report *model.Daily) error {
 
 ```go
 if err := feishuNotifier.SendDailyReport(daily); err != nil {
-    zap.L().Error("飞书推送失败", zap.Error(err)) // 不影响主流程
+    logger.Error("飞书推送失败", zap.Error(err)) // 不影响主流程
 }
 ```
 

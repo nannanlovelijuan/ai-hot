@@ -4,13 +4,13 @@
 
 ### Requirement: Cron 触发时间
 
-系统 SHALL 在每天 00:00 CST（UTC 16:00）自动触发 daily:generate 任务。
+系统 SHALL 在每天 02:00 CST（UTC 18:00）自动触发 daily:generate 任务，为异步 AI 处理保留 2 小时宽限期。
 
 #### Scenario: Cron 时区正确
 
 - GIVEN Asynq scheduler 已注册 daily:generate（Asia/Shanghai 时区）
 - WHEN 查看 Asynqmon scheduled 列表
-- THEN 下次执行时间为次日 00:00 Asia/Shanghai
+- THEN 下次执行时间为次日 02:00 Asia/Shanghai
 
 ### Requirement: 日报时间窗口
 
@@ -49,11 +49,17 @@
 - WHEN 查询 daily 表
 - THEN 存在 date = 昨天日期的记录，content 为合法 JSON，包含 sections 数组
 
-#### Scenario: 已存在同日日报时不覆盖
+#### Scenario: 已存在同日日报时不自动覆盖
 
 - GIVEN daily 表中已有昨天日期的记录
-- WHEN daily:generate 再次触发
-- THEN 任务跳过生成（或 INSERT IGNORE），不修改已有记录
+- WHEN daily:generate 再次触发（无 --force 标志）
+- THEN 任务跳过生成（INSERT IGNORE），不修改已有记录
+
+#### Scenario: 强制重跑补跑当日日报
+
+- GIVEN daily 表中已有昨天日期的记录，但发现有漏处理条目
+- WHEN 手动执行 daily:generate 并传入 force=true payload
+- THEN 查询同一时间窗口的最新 DONE 条目，重新生成并覆盖（INSERT ... ON DUPLICATE KEY UPDATE）
 
 ### Requirement: 空日报跳过
 

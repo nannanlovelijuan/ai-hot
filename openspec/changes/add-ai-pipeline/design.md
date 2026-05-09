@@ -13,6 +13,8 @@ Asynq Worker 消费 `ai:process` 任务，摘要生成和评分分类并发执�
 | 日报 section 并发 | goroutine + channel | 5 个 section 生成互相独立，并发 5x 加速 |
 | Prompt 位置 | 与 AI 业务文件并列（`internal/ai/`） | 方便迭代；不引入额外文件加载 |
 | 日报时区 | Asia/Shanghai（CST） | 用户和内容均以中国时区为准 |
+| 日报触发时间 | 每天 02:00 CST（原 00:00）| 给异步 AI 处理保留 2 小时宽限期；午夜前发布、凌晨处理完成的条目可被纳入 |
+| 日报时间窗口基准 | `published_at` 在前一天 00:00-23:59 CST | 按原始发布时间归属，而非 AI 处理完成时间；触发延迟到 02:00 CST 已覆盖绝大多数延迟处理场景 |
 
 ## AI 处理管线数据流
 
@@ -61,8 +63,8 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    Cron["Cron 00:00 CST"] --> Gen[daily:generate handler]
-    Gen --> |前一天 00:00-23:59| DB[(MySQL DONE items)]
+    Cron["Cron 02:00 CST"] --> Gen[daily:generate handler]
+    Gen --> |"前一天 published_at\n00:00-23:59 CST，status=DONE"| DB[(MySQL DONE items)]
     DB --> Group[按 category 分组]
     Group --> |goroutine × 5| S1[ai-models section]
     Group --> |goroutine × 5| S2[ai-products section]

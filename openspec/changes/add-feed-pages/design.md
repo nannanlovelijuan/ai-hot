@@ -2,7 +2,7 @@
 
 ## 推荐方案
 
-Timeline 组件树自下而上构建（先 TimelineCard，再 TimelineItem，再 TimelinePage），确保每个子组件可独立测试。Provider 层管理分页状态和已读 URL 集合。开发阶段用 `assets/fixtures/items.json` 作为 mock 数据，`ItemsApi` 通过环境标志（`kDebugMode`）自动切换。
+Timeline 组件树自下而上构建（先 TimelineCard，再 TimelineItem，再 TimelinePage），确保每个子组件可独立测试。Provider 层管理分页状态和已读 URL 集合。开发阶段用 `assets/fixtures/items.json` 作为 mock 数据，`ItemsApi` 通过显式环境开关（如 `--dart-define=USE_FIXTURES=true`）切换实现，不直接绑定 `kDebugMode`。
 
 ## 关键取舍
 
@@ -12,7 +12,7 @@ Timeline 组件树自下而上构建（先 TimelineCard，再 TimelineItem，再
 | 已读持久化 | SharedPreferences Set\<String\>（存 URL） | 数量有限（数千条），不需要 SQLite |
 | 图片查看器 | PageView + Dialog | 系统 Dialog 避免引入额外包；PageView 支持滑动 |
 | 分类筛选状态 | 页面级 StatefulWidget | 不需要跨页共享，不进 Provider |
-| API 切换 | `ItemsApi` 接口 + 两种实现（fixture/real） | Debug 用 fixture，Release 用真实 API |
+| API 切换 | `ItemsApi` 接口 + 两种实现（fixture/real） | 通过显式环境开关切换，避免把构建模式和数据源选择耦合 |
 
 ## 组件树
 

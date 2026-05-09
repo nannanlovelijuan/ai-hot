@@ -2,7 +2,7 @@
 
 ## 推荐方案
 
-Gin 框架 + 分层架构（handler → service → model）。缓存层内嵌在 service 中，通过 Redis 管理。游标分页使用 keyset pagination（published_at + id 双列），避免 OFFSET 大页性能问题。RSS 输出和图片代理作为独立 handler，不进入分层。
+Gin 框架 + 分层架构（handler → service → repository/store）。缓存层内嵌在 service 中，通过 Redis 管理。游标分页使用 keyset pagination（published_at + id 双列），避免 OFFSET 大页性能问题。RSS 输出和图片代理保留独立路由入口，但实现仍保持薄 handler，由 helper/service 承担主要逻辑。
 
 ## 关键取舍
 
@@ -14,6 +14,8 @@ Gin 框架 + 分层架构（handler → service → model）。缓存层内嵌�
 | RSS 生成 | gorilla/feeds | 标准 RSS 2.0 输出，成熟稳定 |
 
 ## 路由设计
+
+> `/api/public/items` 支持的查询参数：`mode`、`category`、`source_type`、`since`、`q`、`take`、`cursor`
 
 ```
 GET  /api/public/items           → handler.ListItems

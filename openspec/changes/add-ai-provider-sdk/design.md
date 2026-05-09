@@ -2,7 +2,7 @@
 
 ## 推荐方案
 
-定义 `Provider` 接口，每个厂商实现该接口，工厂方法通过环境变量实例化对应实现。接口只暴露两个方法：`Chat`（普通对话）和 `ChatJSON`（强制 JSON 输出），覆盖所有当前业务需求（摘要/评分/日报）。
+定义 `Provider` 接口，每个厂商实现该接口，由程序入口读取环境变量并实例化对应实现，再显式注入调用方。接口只暴露两个方法：`Chat`（普通对话）和 `ChatJSON`（强制 JSON 输出），覆盖所有当前业务需求（摘要/评分/日报）。
 
 ## 关键取舍
 
@@ -82,14 +82,39 @@ type ProviderError struct {
 func New(name, apiKey, model string) (Provider, error)
 ```
 
-调用方（add-ai-pipeline）按如下模式使用：
+调用方（add-ai-pipeline）在程序入口按如下模式创建并处理错误。`apiKey` 按 provider 名称解析，规则为环境变量 `<UPPER(PROVIDER)>_API_KEY`（如 `AI_SUMMARY_PROVIDER=deepseek` → `DEEPSEEK_API_KEY`）：
 
 ```go
-summaryProvider, _ := ai.New(
-    os.Getenv("AI_SUMMARY_PROVIDER"),
-    os.Getenv("DEEPSEEK_API_KEY"),
+// packages/ai/factory.go 提供辅助函数
+// ResolveAPIKey 按约定返回 <UPPER(name)>_API_KEY 的环境变量值
+func ResolveAPIKey(name string) string {
+    return os.Getenv(strings.ToUpper(name) + "_API_KEY")
+}
+```
+
+```go
+// 调用方示例
+providerName := os.Getenv("AI_SUMMARY_PROVIDER") // e.g. "deepseek" / "openai" / "claude"
+summaryProvider, err := ai.New(
+    providerName,
+    ai.ResolveAPIKey(providerName), // DEEPSEEK_API_KEY / OPENAI_API_KEY / CLAUDE_API_KEY
     os.Getenv("AI_SUMMARY_MODEL"),
 )
+if err != nil {
+    return fmt.Errorf("create summary provider: %w", err)
+}
+```
+
+所需环境变量示例（`.env`）：
+```
+AI_SUMMARY_PROVIDER=deepseek
+AI_SUMMARY_MODEL=deepseek-chat
+DEEPSEEK_API_KEY=sk-xxx
+
+# 切换到 OpenAI 只需改：
+# AI_SUMMARY_PROVIDER=openai
+# AI_SUMMARY_MODEL=gpt-4o
+# OPENAI_API_KEY=sk-yyy
 ```
 
 ## 数据流
@@ -127,6 +152,7 @@ sequenceDiagram
 工厂方法：
 - 已知 provider name 返回正确类型
 - 未知 provider name 返回 error
+- `ResolveAPIKey("deepseek")` 返回 `DEEPSEEK_API_KEY` 的值；`ResolveAPIKey("openai")` 返回 `OPENAI_API_KEY` 的值
 
 ## 兼容性
 

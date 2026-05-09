@@ -40,6 +40,22 @@
 - WHEN GET `/api/public/items?category=ai-models`
 - THEN 响应 items 全部为 category=ai-models
 
+### Requirement: 信源类型筛选
+
+系统 SHALL 支持 `?source_type=` 参数筛选，值为 ENUM `RSS|WEB|X_ACCOUNT` 之一，不传时不限制。
+
+#### Scenario: 信源类型筛选
+
+- GIVEN items 表有 source 类型为 RSS 和 X_ACCOUNT 的记录
+- WHEN GET `/api/public/items?source_type=X_ACCOUNT`
+- THEN 响应 items 全部来自 X_ACCOUNT 类型的 source
+
+#### Scenario: 与 category 组合筛选
+
+- GIVEN items 表有多条记录，类型和分类各不同
+- WHEN GET `/api/public/items?source_type=RSS&category=ai-models`
+- THEN 响应 items 同时满足 source.type=RSS 且 category=ai-models
+
 ### Requirement: 全文搜索
 
 系统 SHALL 支持 `?q=` 参数，使用 MySQL FULLTEXT `MATCH(title, summary) AGAINST(? IN BOOLEAN MODE)` 执行搜索，不对搜索结果使用 Redis 缓存。
