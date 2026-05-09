@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 
 	"github.com/hibiken/asynq"
 	"github.com/yourusername/ai-hot/backend/internal/fetcher"
@@ -101,5 +102,15 @@ func HandleCompensate(db *gorm.DB, store *DedupeStore) asynq.HandlerFunc {
 			ids[i] = it.ID
 		}
 		return store.EnqueueAIProcess(ctx, ids)
+	}
+}
+
+// HandleDailyGenerateStub 是 daily:generate 的占位 handler。
+// 实际生成逻辑由 add-ai-pipeline（Wave 2）实现；此处仅记录日志并成功返回，
+// 防止 Asynq 将任务标记为 unrecognized 后进入无限重试链路。
+func HandleDailyGenerateStub() asynq.HandlerFunc {
+	return func(ctx context.Context, t *asynq.Task) error {
+		log.Println("[daily:generate] stub handler: AI pipeline 尚未实现，跳过本次日报生成")
+		return nil
 	}
 }

@@ -50,13 +50,17 @@ func main() {
 	})
 
 	mux := asynq.NewServeMux()
-	// MaxRetry 通过 asynq.MaxRetry 在入队时由 handler 封装，全局默认 3 次。
 	mux.HandleFunc(scheduler.TaskFetchRSS, scheduler.HandleFetchRSS(db, store))
 	mux.HandleFunc(scheduler.TaskFetchWeb, scheduler.HandleFetchWeb(db, store))
 	mux.HandleFunc(scheduler.TaskFetchCompensate, scheduler.HandleCompensate(db, store))
+	// daily:generate handler 由 add-ai-pipeline（Wave 2）实现；此处注册 stub 避免 Asynq 将任务标记为 unrecognized 后进入重试/死信队列。
+	mux.HandleFunc(scheduler.TaskDailyGenerate, scheduler.HandleDailyGenerateStub())
 
 	// 启动周期调度器，在独立 goroutine 中运行；调度器退出视为不可恢复错误。
-	sched := scheduler.NewScheduler(opt)
+	sched, err := scheduler.NewScheduler(opt)
+	if err != nil {
+		log.Fatalf("初始化 scheduler: %v", err)
+	}
 	go func() {
 		if err := sched.Run(); err != nil {
 			log.Fatalf("scheduler: %v", err)
