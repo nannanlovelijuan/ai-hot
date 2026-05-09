@@ -19,6 +19,7 @@ class ItemsProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
   bool get hasMore => _nextCursor != null;
+  String? get nextCursor => _nextCursor;
 
   bool isRead(String url) => _readUrls.contains(url);
 
@@ -27,8 +28,8 @@ class ItemsProvider extends ChangeNotifier {
     _readUrls = Set<String>.from(prefs.getStringList('read_urls') ?? []);
   }
 
-  /// 清空列表并重新加载，用于切换分类或搜索词。
-  Future<void> loadFirst({String? category, String? sourceType, String? q, String? mode = 'selected'}) async {
+  /// 清空列表并重新加载，用于切换分类、搜索词或翻到指定游标页。
+  Future<void> loadFirst({String? category, String? sourceType, String? q, String? mode = 'selected', String? cursor}) async {
     if (_isLoading) return;
     _items = [];
     _nextCursor = null;
@@ -36,7 +37,7 @@ class ItemsProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      final result = await _api.fetchItems(mode: mode, category: category, sourceType: sourceType, q: q);
+      final result = await _api.fetchItems(mode: mode, category: category, sourceType: sourceType, q: q, cursor: cursor);
       _items = result.items;
       _nextCursor = result.nextCursor;
     } catch (e) {

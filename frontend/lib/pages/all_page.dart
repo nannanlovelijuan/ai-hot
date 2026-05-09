@@ -17,8 +17,8 @@ class _AllPageState extends State<AllPage> {
   String? _sourceType;
   String? _category;
   int _page = 1;
-  String? _currentCursor;
-  String? _prevCursor;
+  // 游标栈：_pageCursors[i] 是加载第 i+1 页所需的游标，首页始终为 null。
+  final List<String?> _pageCursors = [null];
 
   static const _sourceTypes = [
     (label: '全部来源', value: null),
@@ -44,16 +44,17 @@ class _AllPageState extends State<AllPage> {
   }
 
   void _reload() {
+    setState(() {
+      _page = 1;
+      _pageCursors
+        ..clear()
+        ..add(null);
+    });
     context.read<ItemsProvider>().loadFirst(
           mode: 'all',
           category: _category,
           sourceType: _sourceType,
         );
-    setState(() {
-      _page = 1;
-      _currentCursor = null;
-      _prevCursor = null;
-    });
   }
 
   @override
@@ -125,21 +126,30 @@ class _AllPageState extends State<AllPage> {
             hasMore: provider.hasMore,
             onPrev: _page > 1
                 ? () {
-                    setState(() {
-                      _page--;
-                      _currentCursor = _prevCursor;
-                    });
-                    provider.loadFirst(mode: 'all', category: _category, sourceType: _sourceType);
+                    setState(() => _page--);
+                    provider.loadFirst(
+                      mode: 'all',
+                      category: _category,
+                      sourceType: _sourceType,
+                      cursor: _pageCursors[_page - 1],
+                    );
                   }
                 : null,
             onNext: provider.hasMore
                 ? () {
+                    final nextCursor = provider.nextCursor;
                     setState(() {
-                      _prevCursor = _currentCursor;
-                      _currentCursor = null;
                       _page++;
+                      if (_page > _pageCursors.length) {
+                        _pageCursors.add(nextCursor);
+                      }
                     });
-                    provider.loadMore(mode: 'all', category: _category, sourceType: _sourceType);
+                    provider.loadFirst(
+                      mode: 'all',
+                      category: _category,
+                      sourceType: _sourceType,
+                      cursor: _pageCursors[_page - 1],
+                    );
                   }
                 : null,
           ),
