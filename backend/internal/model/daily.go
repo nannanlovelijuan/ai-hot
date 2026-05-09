@@ -2,8 +2,11 @@ package model
 
 import (
 	"time"
+
 	"gorm.io/datatypes"
 )
+
+func (Daily) TableName() string { return "daily" }
 
 type Daily struct {
 	ID          string         `gorm:"type:varchar(36);primaryKey"`
