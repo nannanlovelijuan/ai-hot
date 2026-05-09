@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -20,15 +21,8 @@ func main() {
 		port = "8080"
 	}
 
-	dbDSN := os.Getenv("DB_DSN")
-	if dbDSN == "" {
-		dbDSN = "root:root@tcp(127.0.0.1:3306)/aihot?charset=utf8mb4&parseTime=True&loc=Local"
-	}
-
-	redisURL := os.Getenv("REDIS_URL")
-	if redisURL == "" {
-		redisURL = "redis://localhost:6379/0"
-	}
+	dbDSN := requireEnv("DB_DSN")
+	redisURL := requireEnv("REDIS_URL")
 
 	// 初始化 GORM MySQL
 	db, err := gorm.Open(mysql.Open(dbDSN), &gorm.Config{})
@@ -91,4 +85,13 @@ func main() {
 	if err := r.Run(":" + port); err != nil {
 		log.Fatalf("启动服务失败: %v", err)
 	}
+}
+
+func requireEnv(name string) string {
+	v := os.Getenv(name)
+	if v == "" {
+		fmt.Fprintf(os.Stderr, "缺少必要环境变量: %s\n", name)
+		os.Exit(1)
+	}
+	return v
 }

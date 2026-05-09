@@ -61,10 +61,15 @@ type dailyItemRow struct {
 	Score      *uint8
 }
 
+// DailyNotifier 是日报写入成功后的推送接口；nil 表示不推送。
+type DailyNotifier interface {
+	SendDailyReport(daily *model.Daily) error
+}
+
 // GenerateDaily 读取前一天 CST 时间窗口内 status='DONE' 的全部条目，
 // 按 category 分组并发生成各 section，写入 daily 表（INSERT IGNORE 防重复）。
-// 无任何 DONE 条目时返回 nil（跳过生成）。
-func GenerateDaily(ctx context.Context, db *gorm.DB, provider pkgai.Provider, date string) (*model.Daily, error) {
+// 无任何 DONE 条目时返回 nil（跳过生成）。写入成功后调用 notifier（若非 nil）。
+func GenerateDaily(ctx context.Context, db *gorm.DB, provider pkgai.Provider, notifier DailyNotifier, date string) (*model.Daily, error) {
 	loc, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
 		return nil, fmt.Errorf("load timezone: %w", err)
@@ -168,6 +173,12 @@ func GenerateDaily(ctx context.Context, db *gorm.DB, provider pkgai.Provider, da
 	// 冲突时（同日已存在）静默跳过，不覆盖现有日报。
 	if err := db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&daily).Error; err != nil {
 		return nil, fmt.Errorf("insert daily: %w", err)
+	}
+
+	if notifier != nil {
+		if err := notifier.SendDailyReport(&daily); err != nil {
+			zap.L().Error("飞书推送失败", zap.String("date", daily.Date), zap.Error(err))
+		}
 	}
 
 	return &daily, nil
