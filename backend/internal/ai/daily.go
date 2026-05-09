@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +30,7 @@ type DailySectionItem struct {
 type DailySection struct {
 	Category string             `json:"category"`
 	Title    string             `json:"title"`
+	Digest   string             `json:"digest,omitempty"`
 	Items    []DailySectionItem `json:"items"`
 }
 
@@ -116,8 +118,8 @@ func GenerateDaily(ctx context.Context, db *gorm.DB, provider pkgai.Provider, da
 		wg.Add(1)
 		go func(idx int, category string, catItems []dailyItemRow) {
 			defer wg.Done()
-			section := buildSection(category, catItems)
-			resultCh <- sectionResult{idx: idx, section: section, hasItems: true}
+			section, err := buildSectionWithDigest(ctx, provider, category, catItems)
+			resultCh <- sectionResult{idx: idx, section: section, hasItems: true, err: err}
 		}(i, cat, items)
 	}
 
@@ -169,6 +171,30 @@ func GenerateDaily(ctx context.Context, db *gorm.DB, provider pkgai.Provider, da
 	}
 
 	return &daily, nil
+}
+
+// buildSectionWithDigest 先将条目转为 DailySection，再调用 AI 生成 2-3 句中文摘要（Digest）。
+// AI 失败时不阻断日报生成，仅记录日志。
+func buildSectionWithDigest(ctx context.Context, provider pkgai.Provider, category string, items []dailyItemRow) (DailySection, error) {
+	section := buildSection(category, items)
+
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("以下是「%s」类别今日 %d 条 AI 资讯，请用 2-3 句中文总结本类别的主要动态：\n\n", section.Title, len(items)))
+	for i, it := range items {
+		summary := ""
+		if it.Summary != nil {
+			summary = *it.Summary
+		}
+		sb.WriteString(fmt.Sprintf("%d. %s\n%s\n\n", i+1, it.Title, summary))
+	}
+
+	digest, err := provider.Chat(ctx, []pkgai.Message{{Role: "user", Content: sb.String()}})
+	if err != nil {
+		zap.L().Warn("日报 section 摘要生成失败", zap.String("category", category), zap.Error(err))
+		return section, nil
+	}
+	section.Digest = strings.TrimSpace(digest)
+	return section, nil
 }
 
 // buildSection 将 dailyItemRow 列表转换为 DailySection，不调用 AI。

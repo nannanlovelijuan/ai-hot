@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/hibiken/asynq"
@@ -16,7 +17,6 @@ import (
 func main() {
 	dsn := requireEnv("DB_DSN")
 	redisURL := requireEnv("REDIS_URL")
-	deepseekKey := requireEnv("DEEPSEEK_API_KEY")
 
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
 	if err != nil {
@@ -28,11 +28,12 @@ func main() {
 		log.Fatalf("parse redis: %v", err)
 	}
 
-	// 三个 Provider 默认使用 DeepSeek，可通过环境变量覆盖。
-	summaryProvider := mustProvider("SUMMARY_PROVIDER", "deepseek", deepseekKey, "SUMMARY_MODEL", "deepseek-chat")
-	scoringProvider := mustProvider("SCORING_PROVIDER", "deepseek", deepseekKey, "SCORING_MODEL", "deepseek-chat")
-	reasonProvider := mustProvider("REASON_PROVIDER", "deepseek", deepseekKey, "REASON_MODEL", "deepseek-chat")
-	dailyProvider := mustProvider("DAILY_PROVIDER", "deepseek", deepseekKey, "DAILY_MODEL", "deepseek-chat")
+	// 各 Provider 默认使用 DeepSeek，可通过环境变量独立覆盖 provider 名称和 model。
+	// API Key 按 provider 名称自动读取：deepseek → DEEPSEEK_API_KEY，openai → OPENAI_API_KEY，claude → CLAUDE_API_KEY。
+	summaryProvider := mustProvider("SUMMARY_PROVIDER", "deepseek", "SUMMARY_MODEL", "deepseek-chat")
+	scoringProvider := mustProvider("SCORING_PROVIDER", "deepseek", "SCORING_MODEL", "deepseek-chat")
+	reasonProvider := mustProvider("REASON_PROVIDER", "deepseek", "REASON_MODEL", "deepseek-chat")
+	dailyProvider := mustProvider("DAILY_PROVIDER", "deepseek", "DAILY_MODEL", "deepseek-chat")
 
 	store := scheduler.NewDedupeStore(db, opt)
 
@@ -94,9 +95,15 @@ func envOr(name, defaultVal string) string {
 }
 
 // mustProvider 从环境变量创建 AI Provider，失败时退出进程。
-func mustProvider(providerEnv, defaultProvider, apiKey, modelEnv, defaultModel string) pkgai.Provider {
+// API Key 按 provider 名称从 <PROVIDER>_API_KEY 环境变量读取。
+func mustProvider(providerEnv, defaultProvider, modelEnv, defaultModel string) pkgai.Provider {
 	providerName := envOr(providerEnv, defaultProvider)
 	model := envOr(modelEnv, defaultModel)
+	apiKey := os.Getenv(strings.ToUpper(providerName) + "_API_KEY")
+	if apiKey == "" {
+		fmt.Fprintf(os.Stderr, "缺少 %s 所需的 API Key 环境变量: %s_API_KEY\n", providerName, strings.ToUpper(providerName))
+		os.Exit(1)
+	}
 	p, err := pkgai.New(providerName, apiKey, model)
 	if err != nil {
 		log.Fatalf("create provider %s: %v", providerName, err)
