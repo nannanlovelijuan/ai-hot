@@ -2,3 +2,5 @@
 .playwright-mcp/
 aihot-home.png
 .env
+# git worktrees
+ai-hot-*/
