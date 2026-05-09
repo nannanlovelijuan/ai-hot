@@ -6,6 +6,44 @@
 
 ---
 
+## 2026-05-09 Playwright 对照结论
+
+### 实测到的线上公开能力
+
+| 路由 / 能力 | Playwright 实测结果 | 当前 OpenSpec 覆盖度 |
+|---|---|---|
+| `/` 精选页 | 分类筛选 + 搜索 + 时间线卡片 + 推荐理由 | 已覆盖 |
+| `/all` 全量页 | 双层筛选（频道 × 分类）+ 分页 | 已覆盖 |
+| `/daily` | 最新日报 + 历史侧栏 + 分区内容 | 已覆盖 |
+| `/daily/:date` | 指定日期日报 | 已覆盖 |
+| `/daily/archive` | 日报归档入口 | **未覆盖** |
+| `/agent` | Skill / RSS / REST 三轨接入说明 | 部分覆盖 |
+| `/about` | 项目介绍 + 社区二维码/联系方式 | 已覆盖 |
+| `/changelog` | 更新日志时间线 | 已覆盖 |
+| `/feedback` | 匿名反馈表单 | 已覆盖 |
+| 主题切换 | dark / system / light 三态 | 已覆盖 |
+| 登录入口 | 右上角登录跳转 | **未覆盖** |
+| Skill 分发 | `/aihot-skill/` 与 `SKILL.md` 可直接安装 | **未覆盖** |
+| RSS/REST 集成 | 面向 Reader 和 Agent 的公开接入 | 已覆盖，但文档细节不足 |
+
+### 判断
+
+- 按 `openspec/changes` 现有开发计划，**可以复刻该站 80%-85% 的公开可见能力**，核心信息流、日报、静态页、RSS、反馈、主题切换都已经在范围内。
+- 真正的缺口不在“有没有页面”，而在 **Web 产品形态** 和 **集成分发能力**：当前计划更像“跨端 App + 公开 API”，目标站则明显是“Web 优先的内容产品 + Agent 接入门户”。
+- 如果坚持现有路线，功能上能复刻；如果目标是“Web 端体验不输它，甚至更好”，当前计划还需要补 4 条轨道：`/daily/archive`、Skill 分发、反馈分诊、登录/用户状态。
+
+### 关键风险
+
+| 风险 | 影响 | 结论 |
+|---|---|---|
+| Flutter Web 作为主 Web 载体 | 首屏、SEO、文档页体验、分享落地页通常弱于 SSR/RSC 站点 | 想做成“更好”的 Web 产品，有明显风险 |
+| Agent 页只有静态说明，没有可安装产物 | 无法达到目标站“一句话安装 skill”的接入效果 | 必须补静态分发目录和版本策略 |
+| 日报只有 `/daily` 和 `/daily/:date` | 历史导航完整性不足 | 建议补 `/daily/archive` |
+| 反馈只存储，不分发 | 响应链路不闭环 | 建议写库后同步飞书或内部群 |
+| 没有登录入口和用户态设计 | 无法承接“已读跨端同步 / 收藏 / 订阅”类增强能力 | 复刻 MVP 可不做，想超越则建议预留 |
+
+---
+
 ## 技术栈
 
 | 层级 | 技术选型 | 说明 |
@@ -26,6 +64,9 @@
 | RSS 生成 | gorilla/feeds | 标准 RSS 2.0 输出 |
 | 部署 | Docker Compose | 自托管，self-hosted |
 | 反向代理 | Nginx | Flutter Web 静态 + API 转发 |
+
+> 注：2026-05-09 的 Playwright 实测显示目标站是典型 Web 优先站点，带明显的服务端预取/SSR 特征。  
+> 如果目标是“功能复刻 + 三端统一”，保留 Flutter 方案可行；如果目标是“Web 体验更好”，建议把 Web 端改为 `Next.js`，Flutter 仅保留移动端，或直接放弃 Flutter Web。
 
 ---
 
@@ -375,7 +416,7 @@ ai-queue 消费
 
 **P1-D4｜路由框架**
 - go_router + ShellRoute（AppShell 包裹）
-- 页面：/ /all /daily /daily/:date /agent /about /changelog /feedback
+- 页面：/ /all /daily /daily/:date /daily/archive /agent /about /changelog /feedback
 - Web 端 URL 语义化，可直接分享
 
 **关键依赖包**
@@ -390,9 +431,9 @@ intl: ^0.19.0
 
 ---
 
-## Phase 2｜功能页面（4 轨并行）
+## Phase 2｜功能页面（5 轨并行）
 
-> Phase 1 全部完成后，4 轨同时启动
+> Phase 1 全部完成后，5 轨同时启动
 
 ---
 
@@ -452,6 +493,7 @@ TimelinePage
 - 按月 ExpansionTile 分组
 - 每天：日期数字 + 当日头条标题（一行截断）
 - 当前日期高亮
+- 提供“全部日报”入口，进入 `/daily/archive`
 
 ---
 
@@ -461,8 +503,38 @@ TimelinePage
 |---|---|---|
 | About `/about` | Hero + 个人介绍 + 二维码卡片（微信/飞书） | 无 |
 | Changelog `/changelog` | 时间线（日期+时间+类型+描述） | 无（hardcode） |
-| Agent 接入 `/agent` | Tab（Skill/RSS/REST）+ 参数表 + 代码块 | 无 |
-| Feedback `/feedback` | 匿名表单 + 提交 | POST /api/feedback |
+| Agent 接入 `/agent` | Tab（Skill/RSS/REST）+ 参数表 + 安装命令 + 代码块 | 无 |
+| Feedback `/feedback` | 匿名表单 + 提交 + 提交成功后的内部同步提示 | POST /api/feedback |
+
+---
+
+### P2-E｜超越目标站的增量能力
+
+**P2-E1｜Skill 分发目录**
+- 提供 `/aihot-skill/` 静态目录
+- 公开 `SKILL.md`
+- Agent 页直接给出一句话安装命令
+- 版本号跟随 changelog 更新
+
+**P2-E2｜日报归档页 `/daily/archive`**
+- 独立归档页，按月展示全部日报
+- 支持从历史侧栏和导航入口进入
+- 兼容桌面与移动端
+
+**P2-E3｜反馈分诊**
+- `POST /api/feedback` 写 MySQL
+- 成功后同步飞书群或内部群
+- 标记来源（Web / Agent / RSS 文档页）
+
+**P2-E4｜登录壳与用户状态预留**
+- 右上角保留登录入口
+- 未登录可匿名浏览全部公开内容
+- 登录后第一期只做已读同步预留，不急着做完整账号系统
+
+**P2-E5｜接入资产公开化**
+- 发布 OpenAPI 3.1 文档静态页或原始文件下载
+- REST / RSS / Skill 三轨都给出真实可复制链接
+- 让站点本身就是“Agent 接入门户”，不是单纯说明页
 
 ---
 
@@ -572,10 +644,20 @@ API 层
   □ 移动端 App 打包可访问
   □ 主题切换正常
   □ 日报页有数据
+  □ `/daily/archive` 可访问并能浏览历史
 
 推送
   □ 飞书群收到测试日报
   □ Cron 02:00 CST 日报任务注册成功
+
+反馈
+  □ Web 端提交反馈后写库成功
+  □ 内部群同步收到反馈
+
+接入
+  □ `/agent` 中 Skill / RSS / REST 三个 Tab 都是可用真链接
+  □ `/aihot-skill/SKILL.md` 可被 Agent 直接安装
+  □ OpenAPI 文档可公开访问
 ```
 
 ---
@@ -592,17 +674,18 @@ Phase 1（约 5-7 天，4 轨并行）
   ├─ P1-C 后端 API 层
   └─ P1-D 前端应用壳
 
-Phase 2（约 5-7 天，4 轨并行）
+Phase 2（约 6-8 天，5 轨并行）
   ┌─ P2-A 信息流页面（最重，Timeline 组件）
   ├─ P2-B 日报页面
   ├─ P2-C 静态页面（最轻，可最后做）
-  └─ P2-D 推送通知
+  ├─ P2-D 推送通知
+  └─ P2-E 超越目标站的增量能力
 
 Phase 3（约 2-3 天，顺序）
   P3-A 集成测试 → P3-B 运维配置 → P3-C 数据源录入 → 上线
 ```
 
 **关键路径（Critical Path）**：  
-`P0-A → P0-B → P1-B AI管线 → P1-B4 日报生成 → P2-D 飞书推送`
+`P0-A → P0-B → P1-B AI管线 → P1-B4 日报生成 → P2-B 日报页 → P2-E 接入资产公开化`
 
-**最大并行度**：Phase 1 / Phase 2 各有 4 个完全独立的工作轨道。
+**最大并行度**：Phase 1 有 4 个独立轨道，Phase 2 有 5 个独立轨道。
