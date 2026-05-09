@@ -45,3 +45,11 @@ CREATE TABLE sources (
   last_fetched_at DATETIME,
   last_error      TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS feedback (
+  id         VARCHAR(36)  PRIMARY KEY,
+  content    TEXT         NOT NULL,
+  contact    VARCHAR(200),
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ip         VARCHAR(45)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
