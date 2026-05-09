@@ -29,34 +29,34 @@
   - 覆盖需求：`project-skeleton: Go 后端骨架`（目录结构完整性）
   - 验证：`ls scripts/` 输出 init.sql 和 seed_sources.sql
 
-- [ ] 2.3 初始化 Go module 并创建三个 GORM Model 文件（item.go、daily.go、source.go），字段 tag 与 init.sql 中列名一致，JSON 列使用 `datatypes.JSON` 类型
+- [x] 2.3 初始化 Go module 并创建三个 GORM Model 文件（item.go、daily.go、source.go），字段 tag 与 init.sql 中列名一致，JSON 列使用 `datatypes.JSON` 类型
   - 涉及文件：`backend/go.mod`（新建）、`backend/internal/model/item.go`（新建）、`backend/internal/model/daily.go`（新建）、`backend/internal/model/source.go`（新建）
   - 覆盖需求：`database-schema: GORM Model 定义`
   - 验证：`cd backend && go build ./internal/model/...` 零错误；连接 MySQL 后调用 `db.AutoMigrate(&Item{}, &Daily{}, &Source{})` 返回 nil
 
 ## 3. Go 后端骨架
 
-- [ ] 3.1 在 `backend/go.mod` 中声明 module 路径为 `github.com/yourusername/ai-hot/backend`，添加初始依赖：`gorm.io/gorm`、`gorm.io/driver/mysql`、`github.com/gin-gonic/gin`、`github.com/hibiken/asynq`、`github.com/gorm-io/datatypes`
+- [x] 3.1 在 `backend/go.mod` 中声明 module 路径为 `github.com/yourusername/ai-hot/backend`，添加初始依赖：`gorm.io/gorm`、`gorm.io/driver/mysql`、`github.com/gin-gonic/gin`、`github.com/hibiken/asynq`、`github.com/gorm-io/datatypes`
   - 涉及文件：`backend/go.mod`（已在 2.3 创建，此步补充依赖）、`backend/go.sum`
   - 覆盖需求：`project-skeleton: Go 后端骨架`
   - 验证：`cd backend && go mod tidy` 无错误，`go.sum` 存在
 
-- [ ] 3.2 创建 `backend/cmd/api/main.go`，内容为可编译的最小 Gin 服务器（仅监听端口，无任何路由），从环境变量读取 `PORT`（默认 8080）
+- [x] 3.2 创建 `backend/cmd/api/main.go`，内容为可编译的最小 Gin 服务器（仅监听端口，无任何路由），从环境变量读取 `PORT`（默认 8080）
   - 涉及文件：`backend/cmd/api/main.go`（新建）
   - 覆盖需求：`project-skeleton: Go 后端骨架`
   - 验证：`cd backend && go build ./cmd/api/...` 零错误
 
-- [ ] 3.3 创建 `backend/cmd/worker/main.go`，内容为可编译的最小 Asynq Server 骨架（仅初始化 client/server，无任何 handler 注册），从环境变量读取 `REDIS_URL`
+- [x] 3.3 创建 `backend/cmd/worker/main.go`，内容为可编译的最小 Asynq Server 骨架（仅初始化 client/server，无任何 handler 注册），从环境变量读取 `REDIS_URL`
   - 涉及文件：`backend/cmd/worker/main.go`（新建）
   - 覆盖需求：`project-skeleton: Go 后端骨架`
   - 验证：`cd backend && go build ./cmd/worker/...` 零错误
 
-- [ ] 3.4 创建 `backend/internal/` 下的空占位目录结构（handler、service、ai、fetcher、scheduler）和 `backend/packages/ai/` 空目录，各放一个 `.gitkeep` 文件
+- [x] 3.4 创建 `backend/internal/` 下的空占位目录结构（handler、service、ai、fetcher、scheduler）和 `backend/packages/ai/` 空目录，各放一个 `.gitkeep` 文件
   - 涉及文件：`backend/internal/handler/.gitkeep`、`backend/internal/service/.gitkeep`、`backend/internal/ai/.gitkeep`、`backend/internal/fetcher/.gitkeep`、`backend/internal/scheduler/.gitkeep`、`backend/packages/ai/.gitkeep`（均新建）
   - 覆盖需求：`project-skeleton: Go 后端骨架`（目录结构完整，Wave 1 worktree 不产生冲突）
   - 验证：`find backend/internal backend/packages -name .gitkeep | wc -l` 输出 6
 
-- [ ] 3.5 验证完整 Go 编译
+- [x] 3.5 验证完整 Go 编译
   - 涉及文件：无需修改
   - 覆盖需求：`project-skeleton: Go 后端骨架`（Scenario: Go 骨架编译通过）
   - 验证：`cd backend && go build ./...` 退出码为 0
@@ -90,29 +90,29 @@
 
 ## 5. Flutter 前端骨架
 
-- [ ] 5.1 使用 `flutter create --org com.example --project-name ai_hot frontend` 初始化 Flutter 项目，确认 web/iOS/Android 三个 platform 目录存在
+- [x] 5.1 使用 `flutter create --org com.example --project-name ai_hot frontend` 初始化 Flutter 项目，确认 web/iOS/Android 三个 platform 目录存在
   - 涉及文件：`frontend/`（新建，flutter create 生成）
   - 覆盖需求：`project-skeleton: Flutter 前端骨架`
   - 验证：`ls frontend/ios frontend/android frontend/web` 三个目录均存在；`cat frontend/pubspec.yaml | grep name` 输出 `name: ai_hot`
 
-- [ ] 5.2 在 `frontend/pubspec.yaml` 中添加依赖：go_router: ^14.0.0、provider: ^6.1.0、dio: ^5.4.0、shared_preferences: ^2.2.0、cached_network_image: ^3.3.0、intl: ^0.19.0，并运行 `flutter pub get`
+- [x] 5.2 在 `frontend/pubspec.yaml` 中添加依赖：go_router: ^14.0.0、provider: ^6.1.0、dio: ^5.4.0、shared_preferences: ^2.2.0、cached_network_image: ^3.3.0、intl: ^0.19.0，并运行 `flutter pub get`
   - 涉及文件：`frontend/pubspec.yaml`、`frontend/pubspec.lock`（新建/修改）
   - 覆盖需求：`project-skeleton: Flutter 前端骨架`
   - 验证：`cd frontend && flutter pub get` 零错误；`flutter pub deps` 中可见 go_router、provider
 
-- [ ] 5.3 创建 `frontend/lib/router.dart` 占位文件（导出一个最小 GoRouter 实例，含 `/` 路由指向空 Widget），替换默认 main.dart 中的计数器 Demo，改为使用 MaterialApp.router + 该路由
+- [x] 5.3 创建 `frontend/lib/router.dart` 占位文件（导出一个最小 GoRouter 实例，含 `/` 路由指向空 Widget），替换默认 main.dart 中的计数器 Demo，改为使用 MaterialApp.router + 该路由
   - 涉及文件：`frontend/lib/router.dart`（新建）、`frontend/lib/main.dart`（修改）
   - 覆盖需求：`project-skeleton: Flutter 前端骨架`
   - 验证：`cd frontend && flutter analyze` 零 error；`flutter build web --no-pub` 成功生成 `build/web/index.html`
 
-- [ ] 5.4 创建 `frontend/lib/` 下的空占位目录（api、models、pages、widgets、theme），各放一个空 `.gitkeep`
+- [x] 5.4 创建 `frontend/lib/` 下的空占位目录（api、models、pages、widgets、theme），各放一个空 `.gitkeep`
   - 涉及文件：`frontend/lib/api/.gitkeep` 等（新建）
   - 覆盖需求：`project-skeleton: Flutter 前端骨架`（目录完整，Wave 2 worktree 不产生冲突）
   - 验证：`find frontend/lib -name .gitkeep | wc -l` 输出 5
 
 ## 6. 最终验证
 
-- [ ] 6.1 执行全套验证命令确认成功标准全部达成
+- [x] 6.1 执行全套验证命令确认成功标准全部达成
   - 涉及文件：无需修改
   - 覆盖需求：全部 specs 的成功标准
   - 验证：依次执行以下命令，每条退出码均为 0：
