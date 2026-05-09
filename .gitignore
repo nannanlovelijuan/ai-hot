@@ -4,3 +4,6 @@ aihot-home.png
 .env
 # git worktrees
 ai-hot-*/
+# Go 编译产物
+backend/api
+backend/worker
