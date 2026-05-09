@@ -21,6 +21,16 @@ class DailySectionCard extends StatelessWidget {
               section.title,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
+            if (section.digest.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                section.digest,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
+              ),
+            ],
             const SizedBox(height: 12),
             ...section.items.map((item) => _SectionItem(item: item)),
           ],

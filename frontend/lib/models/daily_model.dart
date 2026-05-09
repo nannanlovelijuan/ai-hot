@@ -28,14 +28,16 @@ class DailyReport {
 class DailySection {
   final String category;
   final String title;
+  final String digest;
   final List<DailySectionItem> items;
 
-  const DailySection({required this.category, required this.title, required this.items});
+  const DailySection({required this.category, required this.title, required this.digest, required this.items});
 
   factory DailySection.fromJson(Map<String, dynamic> json) {
     return DailySection(
       category: json['category'] as String,
       title: json['title'] as String,
+      digest: json['digest'] as String? ?? '',
       items: (json['items'] as List<dynamic>? ?? [])
           .map((i) => DailySectionItem.fromJson(i as Map<String, dynamic>))
           .toList(),
