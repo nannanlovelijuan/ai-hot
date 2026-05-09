@@ -8,6 +8,7 @@ class DailyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Text('日报 - 待实现'));
+    final label = date != null ? '日报（$date）- 待实现' : '日报 - 待实现';
+    return Center(child: Text(label));
   }
 }

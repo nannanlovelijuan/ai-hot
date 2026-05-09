@@ -37,6 +37,11 @@ final appRouter = GoRouter(
           const Text('404', style: TextStyle(fontSize: 48)),
           const SizedBox(height: 16),
           Text('页面不存在：${state.uri}'),
+          const SizedBox(height: 24),
+          TextButton(
+            onPressed: () => context.go('/'),
+            child: const Text('返回首页'),
+          ),
         ],
       ),
     ),
